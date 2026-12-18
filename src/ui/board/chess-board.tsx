@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -45,6 +45,14 @@ export type ChessBoardProps = {
 };
 
 const ANIMATION_MS = 180;
+/**
+ * Browser-only: stop the page from scrolling, zooming or selecting text while a piece is tapped or dragged
+ * (otherwise a drag on a phone scrolls the page instead of moving the piece).
+ */
+const WEB_BOARD_STYLE =
+  Platform.OS === 'web'
+    ? ({ touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', cursor: 'pointer' } as unknown as ViewStyle)
+    : null;
 const DRAG_LIFT = 1.15;
 
 export const ChessBoard = memo(function ChessBoard({
@@ -274,7 +282,7 @@ export const ChessBoard = memo(function ChessBoard({
   return (
     <GestureDetector gesture={pan}>
       <View
-        style={[styles.board, { width: size, height: size }]}
+        style={[styles.board, WEB_BOARD_STYLE, { width: size, height: size }]}
         accessibilityLabel="Chess board"
         accessibilityRole={interactive ? 'adjustable' : 'image'}>
         {squares}

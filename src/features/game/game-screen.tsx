@@ -1,9 +1,10 @@
-import { router, Stack } from 'expo-router';
-import { Alert, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router, Stack, useNavigation } from 'expo-router';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { opposite } from '@/core/chess';
 import { getEngineInfo } from '@/core/engine';
+import { confirmAction } from '@/lib/confirm';
 import { useGames, type SavedGame } from '@/store/games';
 import { useSettings } from '@/store/settings';
 import { ChessBoard, PromotionPicker } from '@/ui/board';
@@ -17,6 +18,12 @@ import { PlayerBar } from './player-bar';
 import { useChessGame } from './use-chess-game';
 
 const MAX_BOARD = 600;
+const MAX_BOARD_WIDE = 720;
+/** From this window width the game uses two columns: board on the left, moves and actions on the right. */
+const WIDE_BREAKPOINT = 900;
+const SIDE_PANEL = 360;
+/** Rough height of the stack header + two player bars + padding, used to fit the board in wide layout. */
+const WIDE_CHROME_HEIGHT = 64 + 2 * 56 + 32;
 
 export function GameScreen({ game }: { game: SavedGame }) {
   const theme = useTheme();
@@ -28,7 +35,11 @@ export function GameScreen({ game }: { game: SavedGame }) {
   const createGame = useGames((s) => s.createGame);
 
   const g = useChessGame(game);
-  const boardSize = Math.floor(Math.min(width, height * 0.58, MAX_BOARD) / 8) * 8;
+  const navigation = useNavigation();
+  const wide = width >= WIDE_BREAKPOINT;
+  const boardSize = wide
+    ? Math.floor(Math.min(height - WIDE_CHROME_HEIGHT, width - SIDE_PANEL - 3 * Spacing.xl, MAX_BOARD_WIDE) / 8) * 8
+    : Math.floor(Math.min(width, height * 0.58, MAX_BOARD) / 8) * 8;
 
   const isBot = game.mode === 'bot';
   const engineName = isBot ? getEngineInfo(game.engineId).name : null;
@@ -43,10 +54,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
   const advantageFor = (color: typeof top) => (color === 'w' ? g.material.balance : -g.material.balance);
 
   const confirmResign = () =>
-    Alert.alert('Resign this game?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Resign', style: 'destructive', onPress: g.resign },
-    ]);
+    confirmAction({ title: 'Resign this game?', confirmLabel: 'Resign', onConfirm: g.resign });
 
   const rematch = () => {
     const id = createGame({
@@ -58,71 +66,102 @@ export function GameScreen({ game }: { game: SavedGame }) {
   };
 
   const title = isBot ? `vs ${engineName}` : 'Pass & Play';
+  // On the web a game can be opened from a link or after a page reload, with no screen to go back to.
+  const headerLeft =
+    Platform.OS === 'web' && !navigation.canGoBack()
+      ? () => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Home"
+            onPress={() => router.replace('/')}
+            style={styles.homeButton}>
+            <Icon name="house" size={22} color="text" />
+          </Pressable>
+        )
+      : undefined;
+
+  const boardColumn = (
+    <View style={wide ? { width: boardSize } : undefined}>
+      <PlayerBar
+        name={nameFor(top)}
+        subtitle={isBot ? (top === 'w' ? 'White' : 'Black') : undefined}
+        icon={iconFor(top)}
+        color={top}
+        captured={g.material.captured[top]}
+        advantage={advantageFor(top)}
+        active={!g.outcome && g.turn === top}
+        thinking={g.thinking && g.botColor === top}
+      />
+      <View style={[styles.boardWrap, { width: boardSize, height: boardSize }]}>
+        <ChessBoard
+          size={boardSize}
+          position={g.position}
+          orientation={g.orientation}
+          showCoordinates={showCoordinates}
+          showLegalMoves={showLegalMoves}
+          lastMove={highlightLastMove ? g.lastMove : null}
+          checkSquare={g.checkSquare}
+          animation={g.animation}
+          interactive={g.userCanMove && !g.promotion}
+          selected={g.selected}
+          getTargets={g.getTargets}
+          canSelect={g.canSelect}
+          onSelect={g.setSelected}
+          onMove={g.onMove}
+        />
+        {g.promotion ? (
+          <PromotionPicker color={g.turn} size={boardSize} onPick={g.choosePromotion} onCancel={g.cancelPromotion} />
+        ) : null}
+      </View>
+      <PlayerBar
+        name={nameFor(bottom)}
+        subtitle={isBot ? (bottom === 'w' ? 'White' : 'Black') : undefined}
+        icon={iconFor(bottom)}
+        color={bottom}
+        captured={g.material.captured[bottom]}
+        advantage={advantageFor(bottom)}
+        active={!g.outcome && g.turn === bottom}
+        thinking={g.thinking && g.botColor === bottom}
+      />
+    </View>
+  );
+
+  const actions = g.outcome ? (
+    <GameOverCard
+      outcome={g.outcome}
+      viewer={isBot ? game.playerColor : null}
+      onRematch={rematch}
+      onNewGame={() => router.replace({ pathname: '/new-game', params: { mode: game.mode } })}
+    />
+  ) : (
+    <View style={[styles.toolbar, { borderColor: theme.border }]}>
+      <ToolbarButton icon="arrow.up.arrow.down" label="Flip" onPress={g.flip} />
+      <ToolbarButton icon="arrow.uturn.backward" label="Takeback" onPress={g.undo} disabled={!g.canUndo} />
+      <ToolbarButton icon="flag" label="Resign" onPress={confirmResign} />
+    </View>
+  );
+
+  if (wide) {
+    return (
+      <View style={[styles.screen, styles.wideScreen, { backgroundColor: theme.background }]}>
+        <Stack.Screen options={{ title, headerLeft }} />
+        {boardColumn}
+        <View style={[styles.sidePanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <MoveList san={g.san} />
+          <View style={styles.sideActions}>{actions}</View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen options={{ title, headerLeft }} />
       <View style={styles.content}>
-        <PlayerBar
-          name={nameFor(top)}
-          subtitle={isBot ? (top === 'w' ? 'White' : 'Black') : undefined}
-          icon={iconFor(top)}
-          color={top}
-          captured={g.material.captured[top]}
-          advantage={advantageFor(top)}
-          active={!g.outcome && g.turn === top}
-          thinking={g.thinking && g.botColor === top}
-        />
-        <View style={[styles.boardWrap, { width: boardSize, height: boardSize }]}>
-          <ChessBoard
-            size={boardSize}
-            position={g.position}
-            orientation={g.orientation}
-            showCoordinates={showCoordinates}
-            showLegalMoves={showLegalMoves}
-            lastMove={highlightLastMove ? g.lastMove : null}
-            checkSquare={g.checkSquare}
-            animation={g.animation}
-            interactive={g.userCanMove && !g.promotion}
-            selected={g.selected}
-            getTargets={g.getTargets}
-            canSelect={g.canSelect}
-            onSelect={g.setSelected}
-            onMove={g.onMove}
-          />
-          {g.promotion ? (
-            <PromotionPicker color={g.turn} size={boardSize} onPick={g.choosePromotion} onCancel={g.cancelPromotion} />
-          ) : null}
-        </View>
-        <PlayerBar
-          name={nameFor(bottom)}
-          subtitle={isBot ? (bottom === 'w' ? 'White' : 'Black') : undefined}
-          icon={iconFor(bottom)}
-          color={bottom}
-          captured={g.material.captured[bottom]}
-          advantage={advantageFor(bottom)}
-          active={!g.outcome && g.turn === bottom}
-          thinking={g.thinking && g.botColor === bottom}
-        />
+        {boardColumn}
         <MoveList san={g.san} />
       </View>
-
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
-        {g.outcome ? (
-          <GameOverCard
-            outcome={g.outcome}
-            viewer={isBot ? game.playerColor : null}
-            onRematch={rematch}
-            onNewGame={() => router.replace({ pathname: '/new-game', params: { mode: game.mode } })}
-          />
-        ) : (
-          <View style={[styles.toolbar, { borderColor: theme.border }]}>
-            <ToolbarButton icon="arrow.up.arrow.down" label="Flip" onPress={g.flip} />
-            <ToolbarButton icon="arrow.uturn.backward" label="Takeback" onPress={g.undo} disabled={!g.canUndo} />
-            <ToolbarButton icon="flag" label="Resign" onPress={confirmResign} />
-          </View>
-        )}
-      </View>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>{actions}</View>
     </View>
   );
 }
@@ -161,6 +200,23 @@ function ToolbarButton({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  homeButton: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  wideScreen: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    gap: Spacing.xl,
+    padding: Spacing.xl,
+  },
+  sidePanel: {
+    width: SIDE_PANEL,
+    alignSelf: 'stretch',
+    marginVertical: Spacing.sm,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  sideActions: { flex: 1, justifyContent: 'flex-end', padding: Spacing.lg },
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   boardWrap: { alignSelf: 'center' },
   footer: {

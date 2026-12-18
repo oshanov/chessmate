@@ -1,6 +1,7 @@
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { START_FEN, piecesBySquare, replay } from '@/core/chess';
+import { confirmAction } from '@/lib/confirm';
 import { useGames } from '@/store/games';
 import { useSettings, type ColorSchemePreference } from '@/store/settings';
 import { ChessBoard } from '@/ui/board';
@@ -18,10 +19,12 @@ export default function SettingsScreen() {
   const clearHistory = useGames((st) => st.clearHistory);
 
   const confirmClear = () =>
-    Alert.alert('Delete all games?', 'Your game history and stats on this device will be removed.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: clearHistory },
-    ]);
+    confirmAction({
+      title: 'Delete all games?',
+      message: 'Your game history and stats on this device will be removed.',
+      confirmLabel: 'Delete',
+      onConfirm: clearHistory,
+    });
 
   return (
     <ScrollView

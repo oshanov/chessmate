@@ -39,7 +39,7 @@ export default function HomeScreen() {
         <ModeCard
           icon="person.2.fill"
           title="Pass & Play"
-          description="Two players, one iPhone."
+          description="Two players, one device."
           onPress={() => router.push({ pathname: '/new-game', params: { mode: 'local' } })}
         />
       </View>

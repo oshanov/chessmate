@@ -23,8 +23,15 @@
       "package": "com.chessmate.app"
     },
     "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/images/favicon.png",
+      "name": "ChessMate",
+      "shortName": "ChessMate",
+      "lang": "en",
+      "themeColor": "#141412",
+      "backgroundColor": "#141412",
+      "description": "Play chess against bots or a friend on one device."
     },
     "plugins": [
       "expo-router",

@@ -37,7 +37,12 @@ export default function RootLayout() {
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="game/[id]" options={{ title: 'Game' }} />
+          <Stack.Screen
+            name="game/[id]"
+            // iOS 26 makes stack headers transparent by default, so the game content would start under the
+            // header and the header would swallow taps on the top rank of the board. Keep it opaque here.
+            options={{ title: 'Game', headerTransparent: false }}
+          />
           <Stack.Screen name="new-game" options={{ presentation: 'modal', title: 'New game' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack>
