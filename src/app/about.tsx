@@ -1,6 +1,7 @@
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { STOCKFISH_INFO } from '@/core/engine';
+import { PIECE_SETS } from '@/ui/board';
 import { ListRow, ListSection } from '@/ui/list';
 import { AppText } from '@/ui/text';
 import { MaxContentWidth, Spacing, useTheme } from '@/theme';
@@ -54,12 +55,27 @@ export default function AboutScreen() {
           <ListRow title="GPL v3 licence text" icon="doc.text" onPress={() => openLink(GPL_URL)} last />
         </ListSection>
 
-        <ListSection title="Other components">
+        <ListSection title="Piece sets">
+          {PIECE_SETS.map((set, i) => (
+            <ListRow
+              key={set.id}
+              title={set.name}
+              subtitle={`${set.author} · ${set.license.name}`}
+              icon="checkerboard.rectangle"
+              onPress={() => openLink(set.source)}
+              last={i === PIECE_SETS.length - 1}
+            />
+          ))}
+        </ListSection>
+
+        <ListSection
+          title="Other components"
+          footer="Opening names and the bots' opening book come from the Lichess opening list, dedicated to the public domain (CC0).">
           <ListRow
-            title="Chessnut pieces"
-            subtitle="Alexis Luengas · Apache License 2.0"
-            icon="checkerboard.rectangle"
-            onPress={() => openLink('https://github.com/LexLuengas/chessnut-pieces')}
+            title="Lichess opening list"
+            subtitle="lichess.org contributors · CC0"
+            icon="book"
+            onPress={() => openLink('https://github.com/lichess-org/chess-openings')}
           />
           <ListRow
             title="chess.js"

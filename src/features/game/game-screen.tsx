@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { opposite } from '@/core/chess';
-import { formatBotRating, getEngineInfo } from '@/core/engine';
+import { formatBotRating, getEngineInfo, isStockfishAvailable } from '@/core/engine';
 import { confirmAction } from '@/lib/confirm';
 import { useGames, type SavedGame } from '@/store/games';
 import { useSettings } from '@/store/settings';
@@ -116,10 +116,12 @@ export function GameScreen({ game }: { game: SavedGame }) {
           showCoordinates={showCoordinates}
           showLegalMoves={showLegalMoves}
           lastMove={highlightLastMove ? g.lastMove : null}
+          premove={g.premove}
+          onCancel={g.cancelPremove}
           checkSquare={g.checkSquare}
           arrows={g.hintArrow ? [g.hintArrow] : undefined}
           animation={g.animation}
-          interactive={g.userCanMove && !g.promotion}
+          interactive={(g.userCanMove || g.canPremove) && !g.promotion}
           selected={g.selected}
           getTargets={g.getTargets}
           canSelect={g.canSelect}
@@ -162,6 +164,11 @@ export function GameScreen({ game }: { game: SavedGame }) {
       viewer={isBot ? game.playerColor : null}
       onRematch={rematch}
       onNewGame={() => router.replace({ pathname: '/new-game', params: { mode: game.mode } })}
+      onReview={
+        game.moves.length > 0 && isStockfishAvailable()
+          ? () => router.push({ pathname: '/review/[id]', params: { id: game.id } })
+          : undefined
+      }
     />
   ) : (
     <View style={[styles.toolbar, { borderColor: theme.border }]}>
@@ -185,7 +192,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
         <Stack.Screen options={{ title, headerLeft }} />
         {boardColumn}
         <View style={[styles.sidePanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <MoveList san={g.san} />
+          <MoveList san={g.san} opening={g.opening} />
           <View style={styles.sideActions}>
             {engineProblem}
             {actions}
@@ -200,7 +207,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
       <Stack.Screen options={{ title, headerLeft }} />
       <View style={styles.content}>
         {boardColumn}
-        <MoveList san={g.san} />
+        <MoveList san={g.san} opening={g.opening} />
       </View>
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
         {engineProblem}

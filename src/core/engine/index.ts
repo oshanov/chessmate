@@ -5,7 +5,7 @@ import { canRunStockfish, createWorkerTransport } from './worker-transport';
 
 export * from './bots';
 export * from './types';
-export { parseInfo, parseBestMove, scoreToCp, winChance } from './uci';
+export { MATE_CP, parseInfo, parseBestMove, scoreToCp, winChance } from './uci';
 export { pickWeakenedMove } from './weakened';
 export { UciEngine, type UciTransport } from './uci-engine';
 export { MOCK_ENGINE_INFO, MockEngine };

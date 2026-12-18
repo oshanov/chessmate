@@ -17,9 +17,10 @@ export function describeGame(game: SavedGame) {
     ? `${outcomeTitle(game.outcome, game.mode === 'bot' ? game.playerColor : null)} · ${formatReason(game.outcome.reason)}`
     : 'In progress';
   const hints = game.hintsUsed ? ` · ${game.hintsUsed} ${game.hintsUsed === 1 ? 'hint' : 'hints'}` : '';
+  const opening = game.opening ? `${game.opening.name}\n` : '';
   return {
     title: opponent,
-    subtitle: `${status}${hints} · ${moves} ${moves === 1 ? 'move' : 'moves'} · ${formatRelativeDate(game.updatedAt)}`,
+    subtitle: `${opening}${status}${hints} · ${moves} ${moves === 1 ? 'move' : 'moves'} · ${formatRelativeDate(game.updatedAt)}`,
   };
 }
 

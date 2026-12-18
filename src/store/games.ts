@@ -4,6 +4,8 @@ import { persist } from 'zustand/middleware';
 
 import type { Color, GameOutcome, UciMove } from '@/core/chess';
 import type { BotId, EngineId } from '@/core/engine';
+import type { OpeningName } from '@/core/openings/types';
+import type { PositionEval } from '@/core/review/review';
 import { createId } from '@/lib/id';
 import { persistStorage } from '@/lib/storage';
 
@@ -21,10 +23,16 @@ export type SavedGame = {
   hintsUsed?: number;
   moves: UciMove[];
   san: string[];
+  /** Deepest named opening reached (from the opening book). */
+  opening?: OpeningName;
+  /** Engine evaluations for the game review, saved as they are computed (`evals[ply]`, ply 0 = start). */
+  review?: SavedReview;
   outcome: GameOutcome | null;
   createdAt: number;
   updatedAt: number;
 };
+
+export type SavedReview = { depth: number; evals: (PositionEval | null)[] };
 
 export type NewGameOptions = {
   mode: GameMode;
@@ -40,6 +48,8 @@ type GamesState = {
   undoMoves: (id: string, plies: number) => void;
   finishGame: (id: string, outcome: GameOutcome) => void;
   countHint: (id: string) => void;
+  setOpening: (id: string, opening: OpeningName | undefined) => void;
+  saveReview: (id: string, review: SavedReview) => void;
   deleteGame: (id: string) => void;
   clearHistory: () => void;
 };
@@ -86,6 +96,9 @@ export const useGames = create<GamesState>()(
       finishGame: (id, outcome) => set((s) => update(s.games, id, (g) => (g.outcome ? g : { ...g, outcome }))),
       countHint: (id) =>
         set((s) => update(s.games, id, (g) => (g.outcome ? g : { ...g, hintsUsed: (g.hintsUsed ?? 0) + 1 }))),
+      setOpening: (id, opening) =>
+        set((s) => update(s.games, id, (g) => (g.opening?.name === opening?.name ? g : { ...g, opening }), false)),
+      saveReview: (id, review) => set((s) => update(s.games, id, (g) => ({ ...g, review }), false)),
       deleteGame: (id) =>
         set((s) => {
           const { [id]: _removed, ...rest } = s.games;
@@ -106,12 +119,13 @@ function update(
   games: Record<string, SavedGame>,
   id: string,
   fn: (g: SavedGame) => SavedGame,
+  touch = true,
 ): Pick<GamesState, 'games'> | Record<string, never> {
   const game = games[id];
   if (!game) return {};
   const next = fn(game);
   if (next === game) return {};
-  return { games: { ...games, [id]: { ...next, updatedAt: Date.now() } } };
+  return { games: { ...games, [id]: touch ? { ...next, updatedAt: Date.now() } : next } };
 }
 
 /** Keep storage bounded: drop the oldest finished games beyond the limit. */

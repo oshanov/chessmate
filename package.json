@@ -58,7 +58,8 @@
     "build:web": "expo export -p web",
     "postinstall": "node scripts/copy-engine.mjs",
     "engine:copy": "node scripts/copy-engine.mjs",
-    "calibrate": "tsx scripts/calibrate.ts"
+    "calibrate": "tsx scripts/calibrate.ts",
+    "build:book": "tsx scripts/build-book.ts"
   },
   "private": true,
   "jest": {

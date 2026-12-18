@@ -2,11 +2,12 @@ import { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { groupMoves } from '@/core/chess';
+import type { OpeningName } from '@/core/openings/types';
 import { AppText } from '@/ui/text';
 import { Radius, Spacing, useTheme } from '@/theme';
 
-/** Horizontal SAN move list that follows the latest move. */
-export function MoveList({ san }: { san: readonly string[] }) {
+/** Horizontal SAN move list that follows the latest move, with the opening name above it once known. */
+export function MoveList({ san, opening }: { san: readonly string[]; opening?: OpeningName | null }) {
   const theme = useTheme();
   const ref = useRef<ScrollViewInstance>(null);
   useEffect(() => {
@@ -18,6 +19,20 @@ export function MoveList({ san }: { san: readonly string[] }) {
 
   return (
     <View style={[styles.wrap, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      {opening ? (
+        <AppText
+          variant="footnote"
+          color="textSecondary"
+          numberOfLines={1}
+          style={styles.opening}
+          accessibilityLabel={`Opening: ${opening.name}`}>
+          <AppText variant="footnote" color="textTertiary" tabular>
+            {opening.eco}
+          </AppText>
+          {'  '}
+          {opening.name}
+        </AppText>
+      ) : null}
       <ScrollView
         ref={ref}
         horizontal
@@ -56,6 +71,7 @@ function MoveChip({ text, current }: { text: string; current: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  opening: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   wrap: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   content: {
     paddingHorizontal: Spacing.lg,

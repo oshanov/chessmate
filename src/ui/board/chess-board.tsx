@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -33,6 +33,10 @@ export type ChessBoardProps = {
   showCoordinates?: boolean;
   showLegalMoves?: boolean;
   lastMove?: { from: Square; to: Square } | null;
+  /** A queued premove, highlighted until it is played or cancelled. */
+  premove?: { from: Square; to: Square } | null;
+  /** Right click on the board (web): cancels a premove, as on Lichess. */
+  onCancel?: () => void;
   checkSquare?: Square | null;
   /** Arrows drawn over the pieces (e.g. an engine hint). */
   arrows?: readonly BoardArrow[];
@@ -67,6 +71,8 @@ export const ChessBoard = memo(function ChessBoard({
   showCoordinates = true,
   showLegalMoves = true,
   lastMove,
+  premove,
+  onCancel,
   checkSquare,
   arrows,
   animation,
@@ -84,6 +90,21 @@ export const ChessBoard = memo(function ChessBoard({
     () => (selected && getTargets ? new Set(getTargets(selected)) : new Set<Square>()),
     [selected, getTargets],
   );
+
+  /* ---------- right click (web) ---------- */
+  const boardRef = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !onCancel) return;
+    // On the web a View's ref is its DOM element.
+    const node = boardRef.current as unknown as HTMLElement | null;
+    if (!node?.addEventListener) return;
+    const handler = (e: Event) => {
+      e.preventDefault();
+      onCancel();
+    };
+    node.addEventListener('contextmenu', handler);
+    return () => node.removeEventListener('contextmenu', handler);
+  }, [onCancel]);
 
   /* ---------- gesture handling ---------- */
   const [dragFrom, setDragFrom] = useState<Square | null>(null);
@@ -288,12 +309,15 @@ export const ChessBoard = memo(function ChessBoard({
   return (
     <GestureDetector gesture={pan}>
       <View
+        ref={boardRef}
         style={[styles.board, WEB_BOARD_STYLE, { width: size, height: size }]}
         accessibilityLabel="Chess board"
         accessibilityRole={interactive ? 'adjustable' : 'image'}>
         {squares}
         {theme && lastMove ? highlight(lastMove.from, theme.lastMove, 'lmf') : null}
         {theme && lastMove ? highlight(lastMove.to, theme.lastMove, 'lmt') : null}
+        {premove ? highlight(premove.from, PREMOVE_COLOR, 'pmf') : null}
+        {premove ? highlight(premove.to, PREMOVE_COLOR, 'pmt') : null}
         {highlight(selected, theme.selected, 'sel')}
         {checkSquare ? (
           <View
@@ -329,6 +353,8 @@ export const ChessBoard = memo(function ChessBoard({
 });
 
 const ARROW_COLOR = 'rgba(21, 120, 27, 0.8)';
+/** Premove squares: a cool red, distinct from the yellow-green last move and selection on every board theme. */
+const PREMOVE_COLOR = 'rgba(200, 50, 60, 0.45)';
 
 function BoardArrows({
   arrows,
