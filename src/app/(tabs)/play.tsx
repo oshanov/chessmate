@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { getEngineInfo } from '@/core/engine';
+import { BOTS, getEngineInfo, isStockfishAvailable } from '@/core/engine';
 import { ComingSoonCard } from '@/features/play/coming-soon-card';
 import { ModeCard } from '@/features/play/mode-card';
 import { GameHistoryRows } from '@/features/profile/game-history-list';
@@ -15,7 +15,8 @@ import { Spacing } from '@/theme';
 export default function PlayScreen() {
   const games = useGames((s) => s.games);
   const ongoing = sortedGames(games).filter((g) => !g.outcome);
-  const engine = getEngineInfo();
+  const stockfish = isStockfishAvailable();
+  const engine = getEngineInfo(stockfish ? 'stockfish' : 'mock-random');
 
   return (
     <Screen title="Play" subtitle="Start a new game or pick one up.">
@@ -23,7 +24,11 @@ export default function PlayScreen() {
         <ModeCard
           icon="cpu"
           title="Versus computer"
-          description={engine.description}
+          description={
+            stockfish
+              ? `${BOTS.length} bots from beginner to full-strength Stockfish, with hints when you get stuck.`
+              : engine.description
+          }
           badge={engine.isPlaceholder ? <Badge label="Test opponent" tone="warning" /> : undefined}
           onPress={() => router.push({ pathname: '/new-game', params: { mode: 'bot' } })}
         />
@@ -46,9 +51,9 @@ export default function PlayScreen() {
           Coming later
         </AppText>
         <ComingSoonCard
-          icon="dial.medium"
-          title="Bots by level"
-          description="Opponents of different strength, once a real engine is connected."
+          icon="chart.bar"
+          title="Game review"
+          description="Move-by-move analysis with mistakes and blunders marked."
         />
         <ComingSoonCard icon="timer" title="Time controls" description="Bullet, blitz and rapid clocks." />
         <ComingSoonCard icon="globe" title="Online play" description="Rated games against other players." />

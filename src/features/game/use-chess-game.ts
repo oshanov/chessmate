@@ -16,7 +16,14 @@ import {
   type Promotion,
   type Square,
 } from '@/core/chess';
-import { createEngine, EngineAbortedError, type EngineService } from '@/core/engine';
+import {
+  createEngine,
+  EngineAbortedError,
+  getBot,
+  scoreToCp,
+  type EngineLine,
+  type EngineService,
+} from '@/core/engine';
 import { useGames, type SavedGame } from '@/store/games';
 import { useSettings } from '@/store/settings';
 import type { BoardAnimation } from '@/ui/board';
@@ -33,6 +40,8 @@ export function useChessGame(game: SavedGame) {
   const finishGame = useGames((s) => s.finishGame);
   const haptics = useSettings((s) => s.haptics);
   const autoQueen = useSettings((s) => s.autoQueen);
+  const showEvalBar = useSettings((s) => s.showEvalBar);
+  const countHint = useGames((s) => s.countHint);
 
   const chess = useMemo(() => replay(game.moves), [game.moves]);
   const turn = chess.turn();
@@ -40,6 +49,8 @@ export function useChessGame(game: SavedGame) {
   const last = history.at(-1);
 
   const isBot = game.mode === 'bot';
+  /** Stockfish bot profile; `null` for the random test engine and local games. */
+  const bot = isBot && game.engineId === 'stockfish' ? getBot(game.botId) : null;
   const botColor: Color | null = isBot ? opposite(game.playerColor) : null;
   const over = game.outcome !== null;
   const userCanMove = !over && (!isBot || turn === game.playerColor);
@@ -96,11 +107,16 @@ export function useChessGame(game: SavedGame) {
 
   /* ---------- engine ---------- */
   const engineRef = useRef<EngineService | null>(null);
+  const [engineError, setEngineError] = useState<string | null>(null);
+  /** Bumped by "Try again" after an engine failure, to re-run the bot's turn. */
+  const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
     if (!isBot) return;
     const engine = createEngine(game.engineId);
     engineRef.current = engine;
-    void engine.init();
+    engine.init().catch((err: unknown) => {
+      if (!(err instanceof EngineAbortedError)) setEngineError(engineErrorMessage(err));
+    });
     return () => {
       engine.dispose();
       engineRef.current = null;
@@ -112,21 +128,84 @@ export function useChessGame(game: SavedGame) {
     const engine = engineRef.current;
     if (!engine || over || turn !== botColor) return;
     const controller = new AbortController();
+    const started = Date.now();
+    const [minThink, maxThink] = bot?.thinkMs ?? [0, 0];
+    const thinkFor = minThink + Math.random() * (maxThink - minThink);
+    setEngineError(null);
     engine
-      .getMove({ fen, signal: controller.signal })
-      .then(({ move }) => {
+      .getMove({ fen, strength: bot?.strength, signal: controller.signal })
+      .then(async ({ move }) => {
+        await wait(thinkFor - (Date.now() - started), controller.signal);
         const from = move.slice(0, 2) as Square;
         const to = move.slice(2, 4) as Square;
         const promo = (move[4] as Promotion | undefined) ?? undefined;
         commitMove(from, to, promo, true);
       })
       .catch((err: unknown) => {
-        if (!(err instanceof EngineAbortedError)) console.warn('[engine]', err);
+        if (err instanceof EngineAbortedError) return;
+        console.warn('[engine]', err);
+        setEngineError(engineErrorMessage(err));
       });
     return () => controller.abort();
     // commitMove changes with every ply; fen already captures that.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fen, over, turn, botColor]);
+  }, [fen, over, turn, botColor, retryKey]);
+
+  const retryEngine = useCallback(() => {
+    setEngineError(null);
+    setRetryKey((k) => k + 1);
+  }, []);
+
+  /* ---------- hint ---------- */
+  const canAnalyse = !!bot;
+  const [hint, setHint] = useState<{ ply: number; move: { from: Square; to: Square } | null; loading: boolean }>({
+    ply: -1,
+    move: null,
+    loading: false,
+  });
+  const hintController = useRef<AbortController | null>(null);
+  useEffect(() => () => hintController.current?.abort(), [ply]);
+
+  const requestHint = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine?.analyse || !canAnalyse || !userCanMove) return;
+    if (hint.ply === ply && (hint.loading || hint.move)) return;
+    hintController.current?.abort();
+    const controller = new AbortController();
+    hintController.current = controller;
+    setHint({ ply, move: null, loading: true });
+    countHint(game.id);
+    engine
+      .analyse({ fen, depth: HINT_DEPTH, signal: controller.signal })
+      .then(({ lines }) => {
+        const best = lines[0]?.pv[0];
+        setHint({ ply, move: best ? { from: best.slice(0, 2) as Square, to: best.slice(2, 4) as Square } : null, loading: false });
+      })
+      .catch((err: unknown) => {
+        setHint({ ply, move: null, loading: false });
+        if (!(err instanceof EngineAbortedError)) setEngineError(engineErrorMessage(err));
+      });
+  }, [canAnalyse, userCanMove, hint, ply, fen, countHint, game.id]);
+
+  const hintMove = hint.ply === ply ? hint.move : null;
+  const hintLoading = hint.ply === ply && hint.loading;
+
+  /* ---------- evaluation bar ---------- */
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  const evalWanted = showEvalBar && canAnalyse && !over && turn !== botColor;
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!evalWanted || !engine?.analyse) return;
+    const controller = new AbortController();
+    const side = turn;
+    engine
+      .analyse({ fen, depth: EVAL_DEPTH, signal: controller.signal })
+      .then(({ lines }) => {
+        if (lines[0]) setEvaluation(toWhiteEvaluation(lines[0], side));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [evalWanted, fen, turn]);
 
   /* ---------- user interaction ---------- */
   const getTargets = useCallback((from: Square) => legalTargets(chess, from), [chess]);
@@ -192,7 +271,15 @@ export function useChessGame(game: SavedGame) {
     selected,
     promotion,
     /** The engine is working whenever it is the bot's turn in a live game. */
-    thinking: !over && turn === botColor,
+    thinking: !over && turn === botColor && !engineError,
+    engineError,
+    retryEngine,
+    bot,
+    canHint: canAnalyse && userCanMove && !hintLoading,
+    hintLoading,
+    hintArrow: hintMove,
+    requestHint,
+    evaluation: showEvalBar && canAnalyse ? evaluation : null,
     animation,
     userCanMove,
     canUndo,
@@ -207,4 +294,39 @@ export function useChessGame(game: SavedGame) {
     resign,
     flip,
   };
+}
+
+const HINT_DEPTH = 14;
+const EVAL_DEPTH = 12;
+
+/** Evaluation from White's point of view, for the evaluation bar. */
+export type Evaluation = { cp: number; mate?: number };
+
+function toWhiteEvaluation(line: EngineLine, sideToMove: Color): Evaluation {
+  const sign = sideToMove === 'w' ? 1 : -1;
+  return {
+    cp: sign * scoreToCp(line),
+    mate: line.mate === undefined ? undefined : sign * line.mate,
+  };
+}
+
+function engineErrorMessage(err: unknown): string {
+  console.warn('[engine]', err);
+  return 'The chess engine stopped responding.';
+}
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new EngineAbortedError());
+    if (ms <= 0) return resolve();
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new EngineAbortedError());
+      },
+      { once: true },
+    );
+  });
 }

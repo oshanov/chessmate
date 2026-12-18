@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { Color, GameOutcome, UciMove } from '@/core/chess';
-import type { EngineId } from '@/core/engine';
+import type { BotId, EngineId } from '@/core/engine';
 import { createId } from '@/lib/id';
 import { persistStorage } from '@/lib/storage';
 
@@ -15,6 +15,10 @@ export type SavedGame = {
   /** Side the user plays against the bot. For local games: the side at the bottom at start. */
   playerColor: Color;
   engineId?: EngineId;
+  /** Which bot (strength level) the user plays, for Stockfish games. */
+  botId?: BotId;
+  /** How many engine hints the user asked for in this game. */
+  hintsUsed?: number;
   moves: UciMove[];
   san: string[];
   outcome: GameOutcome | null;
@@ -26,6 +30,7 @@ export type NewGameOptions = {
   mode: GameMode;
   playerColor: Color;
   engineId?: EngineId;
+  botId?: BotId;
 };
 
 type GamesState = {
@@ -34,6 +39,7 @@ type GamesState = {
   pushMove: (id: string, uci: UciMove, san: string) => void;
   undoMoves: (id: string, plies: number) => void;
   finishGame: (id: string, outcome: GameOutcome) => void;
+  countHint: (id: string) => void;
   deleteGame: (id: string) => void;
   clearHistory: () => void;
 };
@@ -44,13 +50,14 @@ export const useGames = create<GamesState>()(
   persist(
     (set) => ({
       games: {},
-      createGame: ({ mode, playerColor, engineId }) => {
+      createGame: ({ mode, playerColor, engineId, botId }) => {
         const now = Date.now();
         const game: SavedGame = {
           id: createId(),
           mode,
           playerColor,
           engineId,
+          botId,
           moves: [],
           san: [],
           outcome: null,
@@ -77,6 +84,8 @@ export const useGames = create<GamesState>()(
           ),
         ),
       finishGame: (id, outcome) => set((s) => update(s.games, id, (g) => (g.outcome ? g : { ...g, outcome }))),
+      countHint: (id) =>
+        set((s) => update(s.games, id, (g) => (g.outcome ? g : { ...g, hintsUsed: (g.hintsUsed ?? 0) + 1 }))),
       deleteGame: (id) =>
         set((s) => {
           const { [id]: _removed, ...rest } = s.games;
