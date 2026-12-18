@@ -21,13 +21,19 @@ export default function AboutScreen() {
         <View style={styles.intro}>
           <AppText variant="title2">ChessMate</AppText>
           <AppText color="textSecondary">
-            Free software under the GNU General Public License v3. You may use, study, share and change it; anyone
-            who shares a changed version must share its source code too.
+            Free software under the GNU General Public License v3. You may use, study, share and change it; anyone who
+            shares a changed version must share its source code too.
           </AppText>
         </View>
 
         <ListSection title="ChessMate">
-          <ListRow title="Source code" subtitle={SOURCE_URL} icon="doc.text" onPress={() => openLink(SOURCE_URL)} last />
+          <ListRow
+            title="Source code"
+            subtitle={SOURCE_URL}
+            icon="doc.text"
+            onPress={() => openLink(SOURCE_URL)}
+            last
+          />
         </ListSection>
 
         <ListSection

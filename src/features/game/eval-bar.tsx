@@ -19,27 +19,59 @@ export function formatEvaluation({ cp, mate }: Evaluation): string {
  * Thin horizontal evaluation bar above the board. The light part is White's share (chance to win, same
  * curve as Lichess), drawn from the left when White is at the bottom, from the right when the board is flipped.
  */
-export function EvalBar({ evaluation, orientation, width }: { evaluation: Evaluation; orientation: Color; width: number }) {
+export function EvalBar({
+  evaluation,
+  orientation,
+  width,
+}: {
+  /** `null` while the first evaluation is running: the bar shows an even position and no number. */
+  evaluation: Evaluation | null;
+  orientation: Color;
+  width: number;
+}) {
   const theme = useTheme();
+  if (!evaluation) {
+    return (
+      <View style={[styles.row, { width }]}>
+        <View style={[styles.track, { borderColor: theme.border }]} />
+        <AppText variant="caption" color="textSecondary" style={styles.label}>
+          …
+        </AppText>
+      </View>
+    );
+  }
   const white = evaluation.mate !== undefined ? (evaluation.mate > 0 ? 1 : 0) : winChance(evaluation.cp);
   const label = formatEvaluation(evaluation);
   return (
-    <View
-      style={[styles.row, { width }]}
-      accessibilityRole="text"
-      accessibilityLabel={`Evaluation ${label} for White`}>
-      <View style={[styles.track, { backgroundColor: '#3a3a3a', flexDirection: orientation === 'w' ? 'row' : 'row-reverse' }]}>
-        <View style={{ width: `${Math.round(white * 1000) / 10}%`, backgroundColor: '#f2f2f2' }} />
+    <View style={[styles.row, { width }]} accessibilityRole="text" accessibilityLabel={`Evaluation ${label} for White`}>
+      <View
+        style={[
+          styles.track,
+          { borderColor: theme.border, flexDirection: orientation === 'w' ? 'row' : 'row-reverse' },
+        ]}>
+        <View style={{ width: `${Math.round(white * 1000) / 10}%`, backgroundColor: WHITE_SIDE }} />
       </View>
-      <AppText variant="caption" tabular color="textSecondary" style={[styles.label, { color: theme.textSecondary }]}>
+      <AppText variant="caption" tabular color="textSecondary" style={styles.label}>
         {label}
       </AppText>
     </View>
   );
 }
 
+const WHITE_SIDE = '#ffffff';
+const BLACK_SIDE = '#2b2b2b';
+/** Height of the bar row, reserved by the game screen when the bar is on. */
+export const EVAL_BAR_HEIGHT = 18;
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, alignSelf: 'center', paddingBottom: 4 },
-  track: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, alignSelf: 'center', height: EVAL_BAR_HEIGHT },
+  track: {
+    flex: 1,
+    height: 10,
+    borderRadius: 5,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: BLACK_SIDE,
+  },
   label: { width: 40, textAlign: 'right' },
 });

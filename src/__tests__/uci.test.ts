@@ -5,7 +5,9 @@ import { MATE_CP, parseBestMove, parseInfo, PvCollector, scoreToCp, winChance } 
 describe('parseInfo', () => {
   it('reads depth, multipv, score and pv', () => {
     expect(
-      parseInfo('info depth 12 seldepth 18 multipv 2 score cp -35 nodes 1000 nps 5 hashfull 3 time 9 pv e7e5 g1f3 b8c6'),
+      parseInfo(
+        'info depth 12 seldepth 18 multipv 2 score cp -35 nodes 1000 nps 5 hashfull 3 time 9 pv e7e5 g1f3 b8c6',
+      ),
     ).toEqual({ depth: 12, multipv: 2, scoreCp: -35, pv: ['e7e5', 'g1f3', 'b8c6'] });
   });
 

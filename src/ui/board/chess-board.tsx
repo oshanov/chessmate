@@ -330,7 +330,15 @@ export const ChessBoard = memo(function ChessBoard({
 
 const ARROW_COLOR = 'rgba(21, 120, 27, 0.8)';
 
-function BoardArrows({ arrows, orientation, size }: { arrows: readonly BoardArrow[]; orientation: Color; size: number }) {
+function BoardArrows({
+  arrows,
+  orientation,
+  size,
+}: {
+  arrows: readonly BoardArrow[];
+  orientation: Color;
+  size: number;
+}) {
   const sq = size / 8;
   const stroke = sq * 0.18;
   const head = sq * 0.42;
@@ -355,15 +363,7 @@ function BoardArrows({ arrows, orientation, size }: { arrows: readonly BoardArro
         const py = ux * head * 0.55;
         return (
           <Fragment key={`${from}${to}`}>
-            <Line
-              x1={x1}
-              y1={y1}
-              x2={baseX}
-              y2={baseY}
-              stroke={color}
-              strokeWidth={stroke}
-              strokeLinecap="round"
-            />
+            <Line x1={x1} y1={y1} x2={baseX} y2={baseY} stroke={color} strokeWidth={stroke} strokeLinecap="round" />
             <Polygon points={`${tipX},${tipY} ${baseX + px},${baseY + py} ${baseX - px},${baseY - py}`} fill={color} />
           </Fragment>
         );

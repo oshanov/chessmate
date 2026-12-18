@@ -33,7 +33,7 @@ const MATERIAL = {
   'info.circle': 'info',
   'iphone.radiowaves.left.and.right': 'smartphone',
   lightbulb: 'lightbulb',
-  'link': 'link',
+  link: 'link',
   magnifyingglass: 'search',
   'person.2': 'group',
   'person.2.fill': 'group',

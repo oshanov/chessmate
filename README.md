@@ -49,13 +49,30 @@ src/
   lib/            small utilities
 ```
 
-## Engine
+## Engine and bots
 
-`core/engine` defines `EngineService`. Phase 1 ships only `MockEngine`, which plays random legal
-moves and is labelled as a test opponent in the UI. A real engine is added by implementing
-`EngineService` and registering it in `core/engine/index.ts`. No Stockfish code is included yet.
+Bots, hints and the evaluation bar use [Stockfish](https://github.com/official-stockfish/Stockfish) 19 compiled to
+WebAssembly by [stockfish.js](https://github.com/nmrugg/stockfish.js) (npm package `stockfish`, pinned version, lite
+single-threaded build, about 1.9 MB). `npm install` copies the engine files into `public/engine/`
+(`scripts/copy-engine.mjs`); the folder is not committed. The engine runs in a web worker in the browser, so it needs
+no special server headers. In Expo Go (no web workers) the app falls back to `MockEngine`, a random-move test
+opponent that is labelled as such.
+
+- `core/engine/uci-engine.ts`: `EngineService` on top of any UCI engine: one search at a time, abort with `stop`,
+  restart after a crash.
+- `core/engine/bots.ts`: the 8 bots. Levels 1–4 sit below Stockfish's own 1320 Elo floor and pick among the
+  engine's candidate moves at random, favouring better ones (`weakened.ts`); levels 5–7 use Stockfish's `UCI_Elo`;
+  level 8 is full strength.
+- Ratings next to bot names are approximate targets. `npm run calibrate` plays neighbouring levels against each other
+  (results in [docs/bots.md](docs/bots.md)); that checks the ladder is even, not that it matches human ratings.
 
 ## Third-party assets
 
+Chess engine: Stockfish and stockfish.js, GNU GPL v3 (`public/engine/COPYING.txt` after install).
+
 Chess pieces: [Chessnut](https://github.com/LexLuengas/chessnut-pieces) by Alexis Luengas,
 Apache License 2.0 (`src/ui/board/pieces/LICENSE-chessnut.txt`).
+
+## License
+
+ChessMate is free software under the GNU General Public License v3 or later (see `LICENSE`).

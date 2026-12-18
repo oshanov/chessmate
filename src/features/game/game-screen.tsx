@@ -12,7 +12,7 @@ import { Icon, type IconName } from '@/ui/icon';
 import { AppText } from '@/ui/text';
 import { MaxContentWidth, Spacing, useTheme } from '@/theme';
 
-import { EvalBar } from './eval-bar';
+import { EVAL_BAR_HEIGHT, EvalBar } from './eval-bar';
 import { GameOverCard } from './game-over-card';
 import { MoveList } from './move-list';
 import { PlayerBar } from './player-bar';
@@ -33,13 +33,21 @@ export function GameScreen({ game }: { game: SavedGame }) {
   const showCoordinates = useSettings((s) => s.showCoordinates);
   const showLegalMoves = useSettings((s) => s.showLegalMoves);
   const highlightLastMove = useSettings((s) => s.highlightLastMove);
+  const showEvalBar = useSettings((s) => s.showEvalBar);
   const createGame = useGames((s) => s.createGame);
 
   const g = useChessGame(game);
   const navigation = useNavigation();
   const wide = width >= WIDE_BREAKPOINT;
+  const evalShown = showEvalBar && !!g.bot;
   const boardSize = wide
-    ? Math.floor(Math.min(height - WIDE_CHROME_HEIGHT, width - SIDE_PANEL - 3 * Spacing.xl, MAX_BOARD_WIDE) / 8) * 8
+    ? Math.floor(
+        Math.min(
+          height - WIDE_CHROME_HEIGHT - (evalShown ? EVAL_BAR_HEIGHT : 0),
+          width - SIDE_PANEL - 3 * Spacing.xl,
+          MAX_BOARD_WIDE,
+        ) / 8,
+      ) * 8
     : Math.floor(Math.min(width, height * 0.58, MAX_BOARD) / 8) * 8;
 
   const isBot = game.mode === 'bot';
@@ -99,7 +107,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
         active={!g.outcome && g.turn === top}
         thinking={g.thinking && g.botColor === top}
       />
-      {g.evaluation ? <EvalBar evaluation={g.evaluation} orientation={g.orientation} width={boardSize} /> : null}
+      {evalShown ? <EvalBar evaluation={g.evaluation} orientation={g.orientation} width={boardSize} /> : null}
       <View style={[styles.boardWrap, { width: boardSize, height: boardSize }]}>
         <ChessBoard
           size={boardSize}

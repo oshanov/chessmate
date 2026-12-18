@@ -30,7 +30,7 @@ export const BOTS: readonly BotProfile[] = [
     name: 'Pip',
     rating: 400,
     description: 'Just learned how the pieces move. Leaves pieces hanging and often misses yours.',
-    strength: { kind: 'weakened', depth: 1, multiPv: 40, temperatureCp: 500 },
+    strength: { kind: 'weakened', depth: 1, multiPv: 40, temperatureCp: 300 },
     thinkMs: [700, 1600],
   },
   {
@@ -39,7 +39,7 @@ export const BOTS: readonly BotProfile[] = [
     name: 'Rosa',
     rating: 700,
     description: 'Knows to grab free pieces, but blunders a lot.',
-    strength: { kind: 'weakened', depth: 2, multiPv: 20, temperatureCp: 220 },
+    strength: { kind: 'weakened', depth: 1, multiPv: 40, temperatureCp: 130 },
     thinkMs: [700, 1600],
   },
   {
@@ -48,7 +48,7 @@ export const BOTS: readonly BotProfile[] = [
     name: 'Milo',
     rating: 1000,
     description: 'A club beginner. Sees simple tactics, still makes clear mistakes.',
-    strength: { kind: 'weakened', depth: 4, multiPv: 10, temperatureCp: 110 },
+    strength: { kind: 'weakened', depth: 2, multiPv: 20, temperatureCp: 115 },
     thinkMs: [700, 1600],
   },
   {
@@ -57,7 +57,7 @@ export const BOTS: readonly BotProfile[] = [
     name: 'Aiko',
     rating: 1200,
     description: 'Solid and patient. Punishes loose pieces.',
-    strength: { kind: 'weakened', depth: 6, multiPv: 6, temperatureCp: 55 },
+    strength: { kind: 'weakened', depth: 2, multiPv: 20, temperatureCp: 60 },
     thinkMs: [700, 1600],
   },
   {

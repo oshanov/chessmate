@@ -179,7 +179,11 @@ export function useChessGame(game: SavedGame) {
       .analyse({ fen, depth: HINT_DEPTH, signal: controller.signal })
       .then(({ lines }) => {
         const best = lines[0]?.pv[0];
-        setHint({ ply, move: best ? { from: best.slice(0, 2) as Square, to: best.slice(2, 4) as Square } : null, loading: false });
+        setHint({
+          ply,
+          move: best ? { from: best.slice(0, 2) as Square, to: best.slice(2, 4) as Square } : null,
+          loading: false,
+        });
       })
       .catch((err: unknown) => {
         setHint({ ply, move: null, loading: false });
