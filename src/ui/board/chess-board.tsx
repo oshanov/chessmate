@@ -1,0 +1,378 @@
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import {
+  ALL_SQUARES,
+  isLightSquare,
+  pointToSquare,
+  squareToGrid,
+  type BoardPiece,
+  type Color,
+  type Square,
+} from '@/core/chess';
+import { useBoardTheme } from '@/theme';
+
+import { PieceImage } from './piece';
+
+export type BoardAnimation = {
+  /** Changes for every new animated move (e.g. the ply number). */
+  key: string;
+  moves: { from: Square; to: Square }[];
+};
+
+export type ChessBoardProps = {
+  size: number;
+  position: Partial<Record<Square, BoardPiece>>;
+  orientation: Color;
+  showCoordinates?: boolean;
+  showLegalMoves?: boolean;
+  lastMove?: { from: Square; to: Square } | null;
+  checkSquare?: Square | null;
+  /** Animate these piece moves (omit for moves the user dragged). */
+  animation?: BoardAnimation | null;
+  /** Interaction. When `interactive` is false the board is a static diagram. */
+  interactive?: boolean;
+  selected?: Square | null;
+  /** Legal destinations for a piece; used for hints and drop validation. */
+  getTargets?: (from: Square) => Square[];
+  /** Whether the user may pick up the piece on this square right now. */
+  canSelect?: (square: Square) => boolean;
+  onSelect?: (square: Square | null) => void;
+  onMove?: (from: Square, to: Square, via: 'tap' | 'drag') => void;
+};
+
+const ANIMATION_MS = 180;
+const DRAG_LIFT = 1.15;
+
+export const ChessBoard = memo(function ChessBoard({
+  size,
+  position,
+  orientation,
+  showCoordinates = true,
+  showLegalMoves = true,
+  lastMove,
+  checkSquare,
+  animation,
+  interactive = false,
+  selected = null,
+  getTargets,
+  canSelect,
+  onSelect,
+  onMove,
+}: ChessBoardProps) {
+  const theme = useBoardTheme();
+  const sq = size / 8;
+
+  const targets = useMemo(
+    () => (selected && getTargets ? new Set(getTargets(selected)) : new Set<Square>()),
+    [selected, getTargets],
+  );
+
+  /* ---------- gesture handling ---------- */
+  const [dragFrom, setDragFrom] = useState<Square | null>(null);
+  const touch = useRef<{ square: Square | null; wasSelected: boolean; canDrag: boolean }>({
+    square: null,
+    wasSelected: false,
+    canDrag: false,
+  });
+  const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const dragging = useSharedValue(false);
+
+  const handleDown = useCallback(
+    (x: number, y: number) => {
+      const square = pointToSquare(x, y, size, orientation);
+      touch.current = { square, wasSelected: false, canDrag: false };
+      if (!square) return;
+      if (selected && targets.has(square)) {
+        onMove?.(selected, square, 'tap');
+        return;
+      }
+      if (canSelect?.(square)) {
+        touch.current = { square, wasSelected: selected === square, canDrag: true };
+        onSelect?.(square);
+      } else {
+        onSelect?.(null);
+      }
+    },
+    [size, orientation, selected, targets, canSelect, onSelect, onMove],
+  );
+
+  const handleDragStart = useCallback(() => {
+    if (touch.current.canDrag && touch.current.square) setDragFrom(touch.current.square);
+  }, []);
+
+  const handleUp = useCallback(
+    (x: number, y: number, dragged: boolean) => {
+      const from = touch.current.square;
+      const { canDrag, wasSelected } = touch.current;
+      setDragFrom(null);
+      if (!from || !canDrag) return;
+      if (dragged) {
+        const to = pointToSquare(x, y, size, orientation);
+        if (to && to !== from && getTargets?.(from).includes(to)) onMove?.(from, to, 'drag');
+      } else if (wasSelected) {
+        onSelect?.(null);
+      }
+    },
+    [size, orientation, getTargets, onMove, onSelect],
+  );
+
+  const threshold = sq * 0.15;
+  const pan = usePanGesture({
+    enabled: interactive,
+    minDistance: 0,
+    shouldCancelWhenOutside: false,
+    onBegin: (e) => {
+      'worklet';
+      dragX.value = e.x;
+      dragY.value = e.y;
+      dragging.value = false;
+      scheduleOnRN(handleDown, e.x, e.y);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      dragX.value = e.x;
+      dragY.value = e.y;
+      if (!dragging.value && Math.hypot(e.translationX, e.translationY) > threshold) {
+        dragging.value = true;
+        scheduleOnRN(handleDragStart);
+      }
+    },
+    onFinalize: (e) => {
+      'worklet';
+      const wasDragging = dragging.value;
+      dragging.value = false;
+      scheduleOnRN(handleUp, e.x, e.y, wasDragging && !e.canceled);
+    },
+  });
+
+  const ghostStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: dragX.value - (sq * DRAG_LIFT) / 2 },
+      { translateY: dragY.value - sq * DRAG_LIFT * 0.85 },
+    ],
+  }));
+
+  /* ---------- rendering ---------- */
+  const animatedTo = useMemo(() => {
+    const map = new Map<Square, Square>();
+    animation?.moves.forEach((m) => map.set(m.to, m.from));
+    return map;
+  }, [animation]);
+
+  const squares = useMemo(
+    () =>
+      ALL_SQUARES.map((square) => {
+        const { col, row } = squareToGrid(square, orientation);
+        return (
+          <View
+            key={square}
+            style={{
+              position: 'absolute',
+              left: col * sq,
+              top: row * sq,
+              width: sq,
+              height: sq,
+              backgroundColor: isLightSquare(square) ? theme.light : theme.dark,
+            }}
+          />
+        );
+      }),
+    [orientation, sq, theme],
+  );
+
+  const highlight = (square: Square | null | undefined, color: string, key: string) => {
+    if (!square) return null;
+    const { col, row } = squareToGrid(square, orientation);
+    return (
+      <View
+        key={key}
+        pointerEvents="none"
+        style={{ position: 'absolute', left: col * sq, top: row * sq, width: sq, height: sq, backgroundColor: color }}
+      />
+    );
+  };
+
+  const coordinates = showCoordinates
+    ? ALL_SQUARES.flatMap((square) => {
+        const { col, row } = squareToGrid(square, orientation);
+        const labels = [];
+        const color = isLightSquare(square) ? theme.dark : theme.light;
+        const fontSize = Math.max(8, sq * 0.2);
+        if (col === 0) {
+          labels.push(
+            <Animated.Text key={`r${square}`} style={[styles.coord, { left: 2, top: row * sq + 1, color, fontSize }]}>
+              {square[1]}
+            </Animated.Text>,
+          );
+        }
+        if (row === 7) {
+          labels.push(
+            <Animated.Text
+              key={`f${square}`}
+              style={[
+                styles.coord,
+                { left: (col + 1) * sq - fontSize * 0.75, top: size - fontSize * 1.3, color, fontSize },
+              ]}>
+              {square[0]}
+            </Animated.Text>,
+          );
+        }
+        return labels;
+      })
+    : null;
+
+  const hints = showLegalMoves
+    ? [...targets].map((square) => {
+        const { col, row } = squareToGrid(square, orientation);
+        const occupied = !!position[square];
+        return (
+          <View
+            key={`h${square}`}
+            pointerEvents="none"
+            style={[styles.hintCell, { left: col * sq, top: row * sq, width: sq, height: sq }]}>
+            {occupied ? (
+              <View
+                style={{
+                  width: sq,
+                  height: sq,
+                  borderRadius: sq / 2,
+                  borderWidth: sq * 0.08,
+                  borderColor: theme.hint,
+                }}
+              />
+            ) : (
+              <View style={{ width: sq * 0.3, height: sq * 0.3, borderRadius: sq, backgroundColor: theme.hint }} />
+            )}
+          </View>
+        );
+      })
+    : null;
+
+  const pieces = (Object.entries(position) as [Square, BoardPiece][]).map(([square, piece]) => {
+    const from = animatedTo.get(square);
+    const key = from && animation ? `${square}:${animation.key}` : `${square}:${piece.color}${piece.type}`;
+    return (
+      <BoardPieceView
+        key={key}
+        square={square}
+        piece={piece}
+        orientation={orientation}
+        sq={sq}
+        animateFrom={from}
+        dimmed={dragFrom === square}
+      />
+    );
+  });
+
+  const ghostPiece = dragFrom ? position[dragFrom] : undefined;
+
+  return (
+    <GestureDetector gesture={pan}>
+      <View
+        style={[styles.board, { width: size, height: size }]}
+        accessibilityLabel="Chess board"
+        accessibilityRole={interactive ? 'adjustable' : 'image'}>
+        {squares}
+        {theme && lastMove ? highlight(lastMove.from, theme.lastMove, 'lmf') : null}
+        {theme && lastMove ? highlight(lastMove.to, theme.lastMove, 'lmt') : null}
+        {highlight(selected, theme.selected, 'sel')}
+        {checkSquare ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.check,
+              {
+                left: squareToGrid(checkSquare, orientation).col * sq,
+                top: squareToGrid(checkSquare, orientation).row * sq,
+                width: sq,
+                height: sq,
+                borderRadius: sq / 2,
+                shadowColor: theme.check,
+                backgroundColor: theme.check,
+              },
+            ]}
+          />
+        ) : null}
+        {coordinates}
+        {pieces}
+        {hints}
+        {ghostPiece ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.ghost, { width: sq * DRAG_LIFT, height: sq * DRAG_LIFT }, ghostStyle]}>
+            <PieceImage piece={ghostPiece} size={sq * DRAG_LIFT} />
+          </Animated.View>
+        ) : null}
+      </View>
+    </GestureDetector>
+  );
+});
+
+function BoardPieceView({
+  square,
+  piece,
+  orientation,
+  sq,
+  animateFrom,
+  dimmed,
+}: {
+  square: Square;
+  piece: BoardPiece;
+  orientation: Color;
+  sq: number;
+  animateFrom?: Square;
+  dimmed: boolean;
+}) {
+  const { col, row } = squareToGrid(square, orientation);
+  const start = animateFrom ? squareToGrid(animateFrom, orientation) : null;
+  const tx = useSharedValue(start ? (start.col - col) * sq : 0);
+  const ty = useSharedValue(start ? (start.row - row) * sq : 0);
+
+  useEffect(() => {
+    tx.value = withTiming(0, { duration: ANIMATION_MS });
+    ty.value = withTiming(0, { duration: ANIMATION_MS });
+  }, [tx, ty]);
+
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: tx.value }, { translateY: ty.value }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.piece,
+        {
+          left: col * sq,
+          top: row * sq,
+          width: sq,
+          height: sq,
+          opacity: dimmed ? 0.35 : 1,
+          zIndex: animateFrom ? 2 : 1,
+        },
+        style,
+      ]}>
+      <PieceImage piece={piece} size={sq} />
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  board: { position: 'relative', overflow: 'visible' },
+  coord: { position: 'absolute', fontWeight: '700' },
+  hintCell: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
+  piece: { position: 'absolute' },
+  check: {
+    position: 'absolute',
+    opacity: 0.55,
+    shadowOpacity: 1,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  ghost: { position: 'absolute', left: 0, top: 0, zIndex: 10 },
+});

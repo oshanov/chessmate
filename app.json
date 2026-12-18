@@ -8,6 +8,8 @@
     "scheme": "chessmate",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.chessmate.app",
       "icon": "./assets/expo.icon"
     },
     "android": {
@@ -17,7 +19,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.chessmate.app"
     },
     "web": {
       "output": "server",
@@ -28,7 +31,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#141412",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
