@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { START_FEN, piecesBySquare, replay } from '@/core/chess';
@@ -95,12 +96,22 @@ export default function SettingsScreen() {
             onValueChange={(v) => s.set('autoQueen', v)}
           />
           <SwitchRow
+            title="Evaluation bar vs bots"
+            icon="chart.bar"
+            value={s.showEvalBar}
+            onValueChange={(v) => s.set('showEvalBar', v)}
+          />
+          <SwitchRow
             title="Haptics"
             icon="iphone.radiowaves.left.and.right"
             value={s.haptics}
             onValueChange={(v) => s.set('haptics', v)}
             last
           />
+        </ListSection>
+
+        <ListSection title="About">
+          <ListRow title="About & licenses" icon="info.circle" chevron onPress={() => router.push('/about')} last />
         </ListSection>
 
         <ListSection title="Data">

@@ -1,6 +1,7 @@
 {
   "name": "chessmate",
   "version": "1.0.0",
+  "license": "GPL-3.0-or-later",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.2",
@@ -34,12 +35,15 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.8",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.16",
     "prettier": "^3.10.3",
+    "stockfish": "19.0.2",
+    "tsx": "4.23.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -51,7 +55,10 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
-    "build:web": "expo export -p web"
+    "build:web": "expo export -p web",
+    "postinstall": "node scripts/copy-engine.mjs",
+    "engine:copy": "node scripts/copy-engine.mjs",
+    "calibrate": "tsx scripts/calibrate.ts"
   },
   "private": true,
   "jest": {

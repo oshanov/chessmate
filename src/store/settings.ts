@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { DEFAULT_BOT_ID, type BotId } from '@/core/engine/bots';
 import { persistStorage } from '@/lib/storage';
 import type { BoardThemeId } from '@/theme/board-themes';
 
@@ -14,6 +15,10 @@ export type SettingsState = {
   highlightLastMove: boolean;
   haptics: boolean;
   autoQueen: boolean;
+  /** Evaluation bar next to the board in games against bots. Off by default: it gives the game away. */
+  showEvalBar: boolean;
+  /** Bot picked last time on the New game screen. */
+  lastBotId: BotId;
   set: <K extends keyof SettingsValues>(key: K, value: SettingsValues[K]) => void;
   reset: () => void;
 };
@@ -28,6 +33,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   highlightLastMove: true,
   haptics: true,
   autoQueen: false,
+  showEvalBar: false,
+  lastBotId: DEFAULT_BOT_ID,
 };
 
 export const useSettings = create<SettingsState>()(

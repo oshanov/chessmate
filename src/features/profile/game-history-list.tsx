@@ -1,19 +1,25 @@
 import { router } from 'expo-router';
 
-import { getEngineInfo } from '@/core/engine';
+import { formatBotRating, getBot, getEngineInfo } from '@/core/engine';
 import { formatReason, formatRelativeDate, outcomeTitle } from '@/lib/format';
 import type { SavedGame } from '@/store/games';
 import { ListRow } from '@/ui/list';
 
 export function describeGame(game: SavedGame) {
-  const opponent = game.mode === 'bot' ? `vs ${getEngineInfo(game.engineId).name}` : 'Pass & Play';
+  const opponent =
+    game.mode !== 'bot'
+      ? 'Pass & Play'
+      : game.engineId === 'stockfish'
+        ? `vs ${getBot(game.botId).name} (${formatBotRating(getBot(game.botId))})`
+        : `vs ${getEngineInfo(game.engineId).name}`;
   const moves = Math.ceil(game.moves.length / 2);
   const status = game.outcome
     ? `${outcomeTitle(game.outcome, game.mode === 'bot' ? game.playerColor : null)} · ${formatReason(game.outcome.reason)}`
     : 'In progress';
+  const hints = game.hintsUsed ? ` · ${game.hintsUsed} ${game.hintsUsed === 1 ? 'hint' : 'hints'}` : '';
   return {
     title: opponent,
-    subtitle: `${status} · ${moves} ${moves === 1 ? 'move' : 'moves'} · ${formatRelativeDate(game.updatedAt)}`,
+    subtitle: `${status}${hints} · ${moves} ${moves === 1 ? 'move' : 'moves'} · ${formatRelativeDate(game.updatedAt)}`,
   };
 }
 

@@ -45,6 +45,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="new-game" options={{ presentation: 'modal', title: 'New game' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="about" options={{ title: 'About' }} />
         </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>

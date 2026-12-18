@@ -1,7 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Line, Polygon } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import {
@@ -23,6 +24,8 @@ export type BoardAnimation = {
   moves: { from: Square; to: Square }[];
 };
 
+export type BoardArrow = { from: Square; to: Square; color?: string };
+
 export type ChessBoardProps = {
   size: number;
   position: Partial<Record<Square, BoardPiece>>;
@@ -31,6 +34,8 @@ export type ChessBoardProps = {
   showLegalMoves?: boolean;
   lastMove?: { from: Square; to: Square } | null;
   checkSquare?: Square | null;
+  /** Arrows drawn over the pieces (e.g. an engine hint). */
+  arrows?: readonly BoardArrow[];
   /** Animate these piece moves (omit for moves the user dragged). */
   animation?: BoardAnimation | null;
   /** Interaction. When `interactive` is false the board is a static diagram. */
@@ -63,6 +68,7 @@ export const ChessBoard = memo(function ChessBoard({
   showLegalMoves = true,
   lastMove,
   checkSquare,
+  arrows,
   animation,
   interactive = false,
   selected = null,
@@ -309,6 +315,7 @@ export const ChessBoard = memo(function ChessBoard({
         {coordinates}
         {pieces}
         {hints}
+        {arrows?.length ? <BoardArrows arrows={arrows} orientation={orientation} size={size} /> : null}
         {ghostPiece ? (
           <Animated.View
             pointerEvents="none"
@@ -320,6 +327,50 @@ export const ChessBoard = memo(function ChessBoard({
     </GestureDetector>
   );
 });
+
+const ARROW_COLOR = 'rgba(21, 120, 27, 0.8)';
+
+function BoardArrows({
+  arrows,
+  orientation,
+  size,
+}: {
+  arrows: readonly BoardArrow[];
+  orientation: Color;
+  size: number;
+}) {
+  const sq = size / 8;
+  const stroke = sq * 0.18;
+  const head = sq * 0.42;
+  return (
+    <Svg pointerEvents="none" width={size} height={size} style={styles.arrows}>
+      {arrows.map(({ from, to, color = ARROW_COLOR }) => {
+        const a = squareToGrid(from, orientation);
+        const b = squareToGrid(to, orientation);
+        const x1 = (a.col + 0.5) * sq;
+        const y1 = (a.row + 0.5) * sq;
+        const x2 = (b.col + 0.5) * sq;
+        const y2 = (b.row + 0.5) * sq;
+        const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+        const ux = (x2 - x1) / len;
+        const uy = (y2 - y1) / len;
+        // The line stops where the head starts; the head's tip sits a little before the target centre.
+        const tipX = x2 - ux * sq * 0.1;
+        const tipY = y2 - uy * sq * 0.1;
+        const baseX = tipX - ux * head;
+        const baseY = tipY - uy * head;
+        const px = -uy * head * 0.55;
+        const py = ux * head * 0.55;
+        return (
+          <Fragment key={`${from}${to}`}>
+            <Line x1={x1} y1={y1} x2={baseX} y2={baseY} stroke={color} strokeWidth={stroke} strokeLinecap="round" />
+            <Polygon points={`${tipX},${tipY} ${baseX + px},${baseY + py} ${baseX - px},${baseY - py}`} fill={color} />
+          </Fragment>
+        );
+      })}
+    </Svg>
+  );
+}
 
 function BoardPieceView({
   square,
@@ -383,4 +434,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
   },
   ghost: { position: 'absolute', left: 0, top: 0, zIndex: 10 },
+  arrows: { position: 'absolute', left: 0, top: 0, zIndex: 4 },
 });

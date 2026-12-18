@@ -44,3 +44,6 @@ example
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Stockfish build, copied from node_modules by scripts/copy-engine.mjs
+/public/engine/

@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { opposite } from '@/core/chess';
-import { getEngineInfo } from '@/core/engine';
+import { formatBotRating, getEngineInfo } from '@/core/engine';
 import { confirmAction } from '@/lib/confirm';
 import { useGames, type SavedGame } from '@/store/games';
 import { useSettings } from '@/store/settings';
@@ -12,6 +12,7 @@ import { Icon, type IconName } from '@/ui/icon';
 import { AppText } from '@/ui/text';
 import { MaxContentWidth, Spacing, useTheme } from '@/theme';
 
+import { EVAL_BAR_HEIGHT, EvalBar } from './eval-bar';
 import { GameOverCard } from './game-over-card';
 import { MoveList } from './move-list';
 import { PlayerBar } from './player-bar';
@@ -32,17 +33,25 @@ export function GameScreen({ game }: { game: SavedGame }) {
   const showCoordinates = useSettings((s) => s.showCoordinates);
   const showLegalMoves = useSettings((s) => s.showLegalMoves);
   const highlightLastMove = useSettings((s) => s.highlightLastMove);
+  const showEvalBar = useSettings((s) => s.showEvalBar);
   const createGame = useGames((s) => s.createGame);
 
   const g = useChessGame(game);
   const navigation = useNavigation();
   const wide = width >= WIDE_BREAKPOINT;
+  const evalShown = showEvalBar && !!g.bot;
   const boardSize = wide
-    ? Math.floor(Math.min(height - WIDE_CHROME_HEIGHT, width - SIDE_PANEL - 3 * Spacing.xl, MAX_BOARD_WIDE) / 8) * 8
+    ? Math.floor(
+        Math.min(
+          height - WIDE_CHROME_HEIGHT - (evalShown ? EVAL_BAR_HEIGHT : 0),
+          width - SIDE_PANEL - 3 * Spacing.xl,
+          MAX_BOARD_WIDE,
+        ) / 8,
+      ) * 8
     : Math.floor(Math.min(width, height * 0.58, MAX_BOARD) / 8) * 8;
 
   const isBot = game.mode === 'bot';
-  const engineName = isBot ? getEngineInfo(game.engineId).name : null;
+  const engineName = isBot ? (g.bot?.name ?? getEngineInfo(game.engineId).name) : null;
   const top = opposite(g.orientation);
   const bottom = g.orientation;
 
@@ -51,6 +60,11 @@ export function GameScreen({ game }: { game: SavedGame }) {
     return color === game.playerColor ? 'You' : engineName!;
   };
   const iconFor = (color: typeof top): IconName => (isBot && color !== game.playerColor ? 'cpu' : 'person.fill');
+  const subtitleFor = (color: typeof top) => {
+    if (!isBot) return undefined;
+    const side = color === 'w' ? 'White' : 'Black';
+    return g.bot && color !== game.playerColor ? `${formatBotRating(g.bot)} · ${side}` : side;
+  };
   const advantageFor = (color: typeof top) => (color === 'w' ? g.material.balance : -g.material.balance);
 
   const confirmResign = () =>
@@ -61,6 +75,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
       mode: game.mode,
       playerColor: isBot ? opposite(game.playerColor) : 'w',
       engineId: game.engineId,
+      botId: game.botId,
     });
     router.replace({ pathname: '/game/[id]', params: { id } });
   };
@@ -84,7 +99,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
     <View style={wide ? { width: boardSize } : undefined}>
       <PlayerBar
         name={nameFor(top)}
-        subtitle={isBot ? (top === 'w' ? 'White' : 'Black') : undefined}
+        subtitle={subtitleFor(top)}
         icon={iconFor(top)}
         color={top}
         captured={g.material.captured[top]}
@@ -92,6 +107,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
         active={!g.outcome && g.turn === top}
         thinking={g.thinking && g.botColor === top}
       />
+      {evalShown ? <EvalBar evaluation={g.evaluation} orientation={g.orientation} width={boardSize} /> : null}
       <View style={[styles.boardWrap, { width: boardSize, height: boardSize }]}>
         <ChessBoard
           size={boardSize}
@@ -101,6 +117,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
           showLegalMoves={showLegalMoves}
           lastMove={highlightLastMove ? g.lastMove : null}
           checkSquare={g.checkSquare}
+          arrows={g.hintArrow ? [g.hintArrow] : undefined}
           animation={g.animation}
           interactive={g.userCanMove && !g.promotion}
           selected={g.selected}
@@ -115,7 +132,7 @@ export function GameScreen({ game }: { game: SavedGame }) {
       </View>
       <PlayerBar
         name={nameFor(bottom)}
-        subtitle={isBot ? (bottom === 'w' ? 'White' : 'Black') : undefined}
+        subtitle={subtitleFor(bottom)}
         icon={iconFor(bottom)}
         color={bottom}
         captured={g.material.captured[bottom]}
@@ -125,6 +142,19 @@ export function GameScreen({ game }: { game: SavedGame }) {
       />
     </View>
   );
+
+  const engineProblem = g.engineError ? (
+    <View style={[styles.engineError, { backgroundColor: theme.surfaceMuted }]}>
+      <AppText variant="footnote" style={styles.flex}>
+        {g.engineError}
+      </AppText>
+      <Pressable accessibilityRole="button" onPress={g.retryEngine} style={styles.retry}>
+        <AppText variant="footnote" color="accent" weight="700">
+          Try again
+        </AppText>
+      </Pressable>
+    </View>
+  ) : null;
 
   const actions = g.outcome ? (
     <GameOverCard
@@ -137,6 +167,14 @@ export function GameScreen({ game }: { game: SavedGame }) {
     <View style={[styles.toolbar, { borderColor: theme.border }]}>
       <ToolbarButton icon="arrow.up.arrow.down" label="Flip" onPress={g.flip} />
       <ToolbarButton icon="arrow.uturn.backward" label="Takeback" onPress={g.undo} disabled={!g.canUndo} />
+      {g.bot ? (
+        <ToolbarButton
+          icon="lightbulb"
+          label={g.hintLoading ? 'Thinking…' : 'Hint'}
+          onPress={g.requestHint}
+          disabled={!g.canHint}
+        />
+      ) : null}
       <ToolbarButton icon="flag" label="Resign" onPress={confirmResign} />
     </View>
   );
@@ -148,7 +186,10 @@ export function GameScreen({ game }: { game: SavedGame }) {
         {boardColumn}
         <View style={[styles.sidePanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <MoveList san={g.san} />
-          <View style={styles.sideActions}>{actions}</View>
+          <View style={styles.sideActions}>
+            {engineProblem}
+            {actions}
+          </View>
         </View>
       </View>
     );
@@ -161,7 +202,10 @@ export function GameScreen({ game }: { game: SavedGame }) {
         {boardColumn}
         <MoveList san={g.san} />
       </View>
-      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>{actions}</View>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
+        {engineProblem}
+        {actions}
+      </View>
     </View>
   );
 }
@@ -229,12 +273,22 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   toolbar: { flexDirection: 'row', justifyContent: 'space-around' },
+  engineError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: 12,
+    marginBottom: Spacing.md,
+  },
+  retry: { paddingHorizontal: Spacing.sm, paddingVertical: 4 },
+  flex: { flex: 1 },
   toolButton: {
     alignItems: 'center',
     gap: 4,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.lg,
     borderRadius: 12,
-    minWidth: 80,
+    minWidth: 72,
   },
 });
