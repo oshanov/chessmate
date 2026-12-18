@@ -38,11 +38,14 @@ npm test              # jest (chess core, engine, stores)
 
 ```
 src/
-  app/            routes only (Expo Router): (tabs)/ Home, Play, Learn, Profile; game/[id]; new-game; settings
+  app/            routes only (Expo Router): (tabs)/ Home, Play, Learn, Profile; game/[id]; review/[id]; new-game;
+                  settings; about
                   (tabs)/_layout.web.tsx = bottom tab bar for the website
-  features/       screen-level building blocks per feature (game, home, play, profile)
-  core/chess/     pure TypeScript chess helpers on top of chess.js (no React)
-  core/engine/    EngineService interface + MockEngine (random legal moves, placeholder)
+  features/       screen-level building blocks per feature (game, review, home, play, profile)
+  core/chess/     pure TypeScript chess helpers on top of chess.js (no React), incl. premoves
+  core/engine/    EngineService interface, Stockfish (UCI) engine, bots, MockEngine
+  core/openings/  opening book and opening names (book.json is generated, see below)
+  core/review/    game review: per-move labels and accuracy from engine evaluations
   ui/             design-system components; ui/board/ is the chess board
   theme/          color tokens, typography, spacing, board themes
   store/          zustand stores (settings, games) persisted with AsyncStorage
@@ -66,12 +69,43 @@ opponent that is labelled as such.
 - Ratings next to bot names are approximate targets. `npm run calibrate` plays neighbouring levels against each other
   (results in [docs/bots.md](docs/bots.md)); that checks the ladder is even, not that it matches human ratings.
 
+## Opening book
+
+Bots play their first moves from a book built from the [Lichess opening list](https://github.com/lichess-org/chess-openings)
+(CC0, copied to `data/chess-openings/`). A move's weight is the number of named lines through it. Each bot has a book
+depth (4 plies for Pip up to 24 for Stockfish), skips moves that lose too much for its level and, the stronger it is,
+the more it sticks to main lines (`book` in `core/engine/bots.ts`). The same data names the opening during a game.
+
+```bash
+npm run build:book    # rebuilds src/core/openings/book.json: every book position is scored by Stockfish (≈ 4 min)
+```
+
+The book (≈ 0.9 MB, ≈ 145 KB gzipped) is loaded on demand as its own chunk.
+
+## Game review
+
+`Review game` on a finished game analyses every position with Stockfish (depth 12, in the browser) and labels each
+move with the Lichess thresholds on lost winning chance: inaccuracy ≥ 5, mistake ≥ 10, blunder ≥ 15 percentage
+points. Accuracy per move uses the Lichess formula; a player's accuracy is the plain mean over their moves (Lichess
+also weights by position volatility, so numbers are close to Lichess but not identical). Evaluations are saved with
+the game, so a review continues where it stopped.
+
 ## Third-party assets
 
 Chess engine: Stockfish and stockfish.js, GNU GPL v3 (`public/engine/COPYING.txt` after install).
 
-Chess pieces: [Chessnut](https://github.com/LexLuengas/chessnut-pieces) by Alexis Luengas,
-Apache License 2.0 (`src/ui/board/pieces/LICENSE-chessnut.txt`).
+Chess pieces (chosen in Settings), all GPL-compatible; the list with authors and licences is `PIECE_SETS` in
+`src/ui/board/pieces/sets.ts` and the About screen:
+
+- [Chessnut](https://github.com/LexLuengas/chessnut-pieces) by Alexis Luengas, Apache License 2.0
+  (`src/ui/board/pieces/LICENSE-chessnut.txt`).
+- Cburnett (Colin M. L. Burnett) and Merida (Armando Hernández Marroquín), GPL v2 or later; Mpchess (Maxime Chupin),
+  GPL v3 or later; Celtic and Spatial (Maurizio Monge), MIT (`src/ui/board/pieces/LICENSE-chess-art-MIT.txt`).
+  Taken from the [Lichess repository](https://github.com/lichess-org/lila/tree/master/public/piece) by
+  `node scripts/build-pieces.mjs`. Sets under CC BY-NC-SA (California, Maestro, Cardinal, …) or "personal use only"
+  terms (Alpha) are not GPL-compatible and must not be added.
+
+Opening names and book: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0.
 
 ## License
 

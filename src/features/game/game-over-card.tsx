@@ -13,11 +13,14 @@ export function GameOverCard({
   viewer,
   onRematch,
   onNewGame,
+  onReview,
 }: {
   outcome: GameOutcome;
   viewer: Color | null;
   onRematch: () => void;
   onNewGame: () => void;
+  /** Absent when there is nothing to review (no moves) or no engine. */
+  onReview?: () => void;
 }) {
   const won = viewer !== null && outcome.winner === viewer;
   return (
@@ -35,8 +38,15 @@ export function GameOverCard({
           </AppText>
         </View>
       </View>
+      {onReview ? <Button title="Review game" icon="chart.xyaxis.line" onPress={onReview} /> : null}
       <View style={styles.actions}>
-        <Button title="Rematch" icon="arrow.clockwise" onPress={onRematch} style={styles.flex} />
+        <Button
+          title="Rematch"
+          variant={onReview ? 'secondary' : 'primary'}
+          icon="arrow.clockwise"
+          onPress={onRematch}
+          style={styles.flex}
+        />
         <Button title="New game" variant="secondary" icon="plus" onPress={onNewGame} style={styles.flex} />
       </View>
     </Card>

@@ -5,7 +5,7 @@ import { START_FEN, piecesBySquare, replay } from '@/core/chess';
 import { confirmAction } from '@/lib/confirm';
 import { useGames } from '@/store/games';
 import { useSettings, type ColorSchemePreference } from '@/store/settings';
-import { ChessBoard } from '@/ui/board';
+import { ChessBoard, PIECE_SETS, PieceImage, type PieceSetId } from '@/ui/board';
 import { Icon } from '@/ui/icon';
 import { ListRow, ListSection, SwitchRow } from '@/ui/list';
 import { Segmented } from '@/ui/segmented';
@@ -70,6 +70,20 @@ export default function SettingsScreen() {
           </View>
         </ListSection>
 
+        <ListSection title="Pieces">
+          <View style={styles.pieceSets}>
+            {PIECE_SETS.map((set) => (
+              <PieceSetOption
+                key={set.id}
+                id={set.id}
+                name={set.name}
+                selected={s.pieceSet === set.id}
+                onPress={() => s.set('pieceSet', set.id)}
+              />
+            ))}
+          </View>
+        </ListSection>
+
         <ListSection title="Gameplay">
           <SwitchRow
             title="Coordinates"
@@ -96,6 +110,12 @@ export default function SettingsScreen() {
             onValueChange={(v) => s.set('autoQueen', v)}
           />
           <SwitchRow
+            title="Premoves vs bots"
+            icon="forward"
+            value={s.premoves}
+            onValueChange={(v) => s.set('premoves', v)}
+          />
+          <SwitchRow
             title="Evaluation bar vs bots"
             icon="chart.bar"
             value={s.showEvalBar}
@@ -120,6 +140,50 @@ export default function SettingsScreen() {
         </ListSection>
       </View>
     </ScrollView>
+  );
+}
+
+function PieceSetOption({
+  id,
+  name,
+  selected,
+  onPress,
+}: {
+  id: PieceSetId;
+  name: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const bt = BoardThemes[useSettings((st) => st.boardTheme)];
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${name} pieces`}
+      onPress={onPress}
+      style={styles.swatchWrap}>
+      <View style={[styles.pieceSwatch, { borderColor: selected ? theme.accent : theme.border }]}>
+        <PieceSample setId={id} light={bt.light} dark={bt.dark} />
+      </View>
+      <AppText variant="caption" color={selected ? 'text' : 'textSecondary'}>
+        {name}
+      </AppText>
+    </Pressable>
+  );
+}
+
+/** Two pieces of one set, independent of the current setting. */
+function PieceSample({ setId, light, dark }: { setId: PieceSetId; light: string; dark: string }) {
+  return (
+    <View style={styles.swatchRow}>
+      <View style={[styles.sampleCell, { backgroundColor: light }]}>
+        <PieceImage piece={{ type: 'n', color: 'w' }} size={36} setId={setId} />
+      </View>
+      <View style={[styles.sampleCell, { backgroundColor: dark }]}>
+        <PieceImage piece={{ type: 'n', color: 'b' }} size={36} setId={setId} />
+      </View>
+    </View>
   );
 }
 
@@ -164,6 +228,9 @@ const styles = StyleSheet.create({
   swatchWrap: { alignItems: 'center', gap: 4 },
   swatch: { width: 48, height: 48, borderRadius: Radius.sm, borderWidth: 2, overflow: 'hidden' },
   swatchRow: { flex: 1, flexDirection: 'row' },
+  pieceSets: { padding: Spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
+  pieceSwatch: { width: 84, height: 44, borderRadius: Radius.sm, borderWidth: 2, overflow: 'hidden' },
+  sampleCell: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   swatchCell: { flex: 1 },
   check: {
     position: 'absolute',

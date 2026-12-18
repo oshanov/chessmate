@@ -43,6 +43,7 @@ export default function RootLayout() {
             // header and the header would swallow taps on the top rank of the board. Keep it opaque here.
             options={{ title: 'Game', headerTransparent: false }}
           />
+          <Stack.Screen name="review/[id]" options={{ title: 'Game review', headerTransparent: false }} />
           <Stack.Screen name="new-game" options={{ presentation: 'modal', title: 'New game' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="about" options={{ title: 'About' }} />

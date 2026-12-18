@@ -19,6 +19,20 @@ None of these numbers is a measured human rating.
 "Temperature": the bot picks among the engine's candidate moves at random with weight `exp(-loss / temperature)`,
 where `loss` is how many centipawns a move gives away compared with the best one (`src/core/engine/weakened.ts`).
 
+## Opening book
+
+Since Phase 2.5 the bots open from a book (`book` in `src/core/engine/bots.ts`, data and build in the README):
+
+| Level | Bot | Book depth (plies) | Skips book moves losing more than | Main-line preference (weight power) |
+| --- | --- | --- | --- | --- |
+| 1–3 | Pip, Rosa, Milo | 4, 6, 8 | 150 cp | 1 |
+| 4 | Aiko | 10 | 150 cp | 1.2 |
+| 5–6 | Viktor, Selin | 12, 16 | 80 cp | 1.5 |
+| 7–8 | Rustam, Stockfish | 20, 24 | 40 cp | 2 |
+
+The calibration below was run before the book existed and without it (`scripts/calibrate.ts` asks the engine for
+every move). The book only covers the first moves, so it should change the ladder little, but this is not measured.
+
 ## Calibration run (2026-12-18, `npm run calibrate -- --games 50`)
 
 Neighbouring levels, 50 games each, colours alternating, Stockfish 19 lite single-threaded in Node. Target: the
