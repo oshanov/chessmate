@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Builds src/core/openings/book.json from the Lichess opening list (data/chess-openings/*.tsv, CC0).
+ * Builds src/core/openings/opening-book.json from the Lichess opening list (data/chess-openings/*.tsv, CC0).
  *
  * - Every named line contributes its moves to the book; a move's weight is the number of named lines through it.
  * - Every position is evaluated once by Stockfish (lite, single thread) at a fixed depth, so each book move gets
@@ -26,7 +26,7 @@ import { createNodeTransport } from './node-transport';
 
 const SOURCE = 'lichess-org/chess-openings@48a8c0e733facfdc9a3723fe882e51ec28014074';
 const DATA_DIR = join(__dirname, '..', 'data', 'chess-openings');
-const OUT = join(__dirname, '..', 'src', 'core', 'openings', 'book.json');
+const OUT = join(__dirname, '..', 'src', 'core', 'openings', 'opening-book.json');
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);

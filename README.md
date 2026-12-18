@@ -44,7 +44,7 @@ src/
   features/       screen-level building blocks per feature (game, review, home, play, profile)
   core/chess/     pure TypeScript chess helpers on top of chess.js (no React), incl. premoves
   core/engine/    EngineService interface, Stockfish (UCI) engine, bots, MockEngine
-  core/openings/  opening book and opening names (book.json is generated, see below)
+  core/openings/  opening book and opening names (opening-book.json is generated, see below)
   core/review/    game review: per-move labels and accuracy from engine evaluations
   ui/             design-system components; ui/board/ is the chess board
   theme/          color tokens, typography, spacing, board themes
@@ -77,7 +77,7 @@ depth (4 plies for Pip up to 24 for Stockfish), skips moves that lose too much f
 the more it sticks to main lines (`book` in `core/engine/bots.ts`). The same data names the opening during a game.
 
 ```bash
-npm run build:book    # rebuilds src/core/openings/book.json: every book position is scored by Stockfish (≈ 4 min)
+npm run build:book    # rebuilds src/core/openings/opening-book.json: every book position is scored by Stockfish (≈ 4 min)
 ```
 
 The book (≈ 0.9 MB, ≈ 145 KB gzipped) is loaded on demand as its own chunk.
