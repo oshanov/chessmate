@@ -21,14 +21,15 @@ export type BotProfile = {
 /**
  * Levels 1–4 sit below Stockfish's own 1320 Elo floor, so they use the `weakened` picker.
  * Levels 5–7 use Stockfish's UCI_Elo (calibrated by Stockfish against engines, not people).
- * Numbers were tuned with `npm run calibrate`; see docs/bots.md for the latest results.
+ * Ratings of levels 1–4 are derived from their measured scores against the level above (see docs/bots.md),
+ * anchored to level 5's UCI_Elo 1500; levels 5–7 show their UCI_Elo. Tuned with `npm run calibrate`.
  */
 export const BOTS: readonly BotProfile[] = [
   {
     id: 'pip',
     level: 1,
     name: 'Pip',
-    rating: 400,
+    rating: 250,
     description: 'Just learned how the pieces move. Leaves pieces hanging and often misses yours.',
     strength: { kind: 'weakened', depth: 1, multiPv: 40, temperatureCp: 300 },
     thinkMs: [700, 1600],
@@ -37,7 +38,7 @@ export const BOTS: readonly BotProfile[] = [
     id: 'rosa',
     level: 2,
     name: 'Rosa',
-    rating: 700,
+    rating: 550,
     description: 'Knows to grab free pieces, but blunders a lot.',
     strength: { kind: 'weakened', depth: 1, multiPv: 40, temperatureCp: 130 },
     thinkMs: [700, 1600],
@@ -46,7 +47,7 @@ export const BOTS: readonly BotProfile[] = [
     id: 'milo',
     level: 3,
     name: 'Milo',
-    rating: 1000,
+    rating: 950,
     description: 'A club beginner. Sees simple tactics, still makes clear mistakes.',
     strength: { kind: 'weakened', depth: 2, multiPv: 20, temperatureCp: 115 },
     thinkMs: [700, 1600],
@@ -55,7 +56,7 @@ export const BOTS: readonly BotProfile[] = [
     id: 'aiko',
     level: 4,
     name: 'Aiko',
-    rating: 1200,
+    rating: 1300,
     description: 'Solid and patient. Punishes loose pieces.',
     strength: { kind: 'weakened', depth: 2, multiPv: 20, temperatureCp: 60 },
     thinkMs: [700, 1600],
