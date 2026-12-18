@@ -1,2 +1,2 @@
 src/ui/board/pieces/*.ts
-src/core/openings/book.json
+src/core/openings/opening-book.json

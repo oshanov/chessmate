@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { replay, START_FEN } from '@/core/chess';
 import { BOTS } from '@/core/engine';
 import { findOpening, pickBookMove, positionKey, type BookData } from '@/core/openings';
-import book from '@/core/openings/book.json';
+import book from '@/core/openings/opening-book.json';
 
 const BOOK = book as unknown as BookData;
 
@@ -90,5 +90,18 @@ describe('compiled book', () => {
     // 1.d4 Nf6 2.c4 e6 3.Nc3 Bb4 and 1.c4 e6 2.Nc3 Nf6 3.d4 Bb4 reach the Nimzo-Indian.
     const viaEnglish = fenAfter(['c2c4', 'e7e6', 'b1c3', 'g8f6', 'd2d4', 'f8b4']);
     expect(findOpening(BOOK, [viaEnglish])?.name).toMatch(/^Nimzo-Indian Defense/);
+  });
+});
+
+describe('lazy-loaded data files', () => {
+  it('do not share a base name with a source file (Metro dev would serve the wrong module)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { readdirSync } = require('node:fs') as typeof import('node:fs');
+    const dir = `${__dirname}/../core/openings`;
+    const files = readdirSync(dir);
+    const sources = new Set(files.filter((f) => /\.tsx?$/.test(f)).map((f) => f.replace(/\.tsx?$/, '')));
+    for (const json of files.filter((f) => f.endsWith('.json'))) {
+      expect(sources.has(json.replace(/\.json$/, ''))).toBe(false);
+    }
   });
 });
